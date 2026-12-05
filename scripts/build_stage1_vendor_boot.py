@@ -115,6 +115,8 @@ def main():
 
     with open(os.path.join(stock_ramdisk, "lib/modules/modules.load")) as f:
         stock_stage1_list = [l.strip() for l in f if l.strip()]
+    if "kernelsu.ko" not in stock_stage1_list:
+        stock_stage1_list.append("kernelsu.ko")
 
     rec_load_path = os.path.join(stock_ramdisk, "lib/modules/modules.load.recovery")
     if os.path.exists(rec_load_path):
@@ -160,6 +162,7 @@ def main():
         "qcom_sysmon.ko",
         "rproc_qcom_common.ko",
         "mdt_loader.ko",
+        "kernelsu.ko",
     ]
     for m in recovery_extra:
         if m not in stock_recovery_list:
@@ -179,6 +182,8 @@ def main():
                     continue
                 if n not in candidates:
                     candidates[n] = os.path.join(r, fname)
+    if "kernelsu" not in candidates:
+        raise RuntimeError("BakaSU LKM kernelsu.ko is missing from the Gate 4/module build outputs")
 
     full_dm_root = os.path.join(work, "full_depmod_root")
     full_dm_dir = os.path.join(full_dm_root, "lib/modules", kernel_rel)

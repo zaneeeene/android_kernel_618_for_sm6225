@@ -118,10 +118,10 @@
       ]
     },
     {
-      "name": "KernelSU",
-      "path": "k618/KernelSU",
-      "url": "https://github.com/tiann/KernelSU.git",
-      "revision": "0c0fdb960178fa12d80d6cbcfdcb6ad8be6a865d",
+      "name": "BakaSU",
+      "path": "k618/BakaSU",
+      "url": "https://github.com/Baka-SU/BakaSU.git",
+      "revision": "8b98ae9133db451b18069e162fd888742f7d2dd3",
       "full_history": true
     },
     {

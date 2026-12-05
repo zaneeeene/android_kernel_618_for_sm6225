@@ -20,7 +20,7 @@
 | **SoC / Platform** | Qualcomm SM6225-AD (Snapdragon 685) / `khaje` |
 | **Stock Base** | Linux `5.15` vendor userspace (tested on Android 16 / HyperOS userspace) |
 | **Kernel Tree** | Android 17 ACK (`6.18.32` verified, rebasing to `6.18.66`) |
-| **SELinux & Root** | `Enforcing` + KernelSU integrated |
+| **SELinux & Root** | `Enforcing`; BakaSU LKM build integration added, build/device validation pending |
 
 ---
 
@@ -30,7 +30,7 @@ On the **ACK `6.18.32`** baseline, the full boot chain—including Stage-1 `vend
 
 | Subsystem | Status | Notes |
 |---|---|---|
-| **GKI & Boot (`Image`, `boot.img`)** | Working | Boots cleanly to Android userspace (`BOOT_COMPLETED=1`), SELinux `Enforcing`, KernelSU (`32680`) |
+| **GKI & Boot (`Image`, `boot.img`)** | Previously verified | Existing boot validation predates the BakaSU LKM change; the new module still needs build/device validation |
 | **Clocks, Pinctrl & NoC** | Working | `gcc/dispcc/gpucc/debugcc-khaje`, `pinctrl-khaje/bengal`, Bengal NoC, `smd-rpm` |
 | **Storage (`UFS` & `microSD`)** | Working | `phy-qcom-ufs-qmp-v4-khaje`, `ufs-qcom`, `sdhci-msm` + `cqhci` (`/dev/block/mmcblk1p1`) |
 | **USB, `fastbootd` & Recovery** | Working | Stage-1 `vendor_boot` (`93` boot / `174` recovery modules) with `dwc3-msm`, `phy-msm-snps-hs`, `phy-msm-ssusb-qmp`; native 6.18 `fastbootd` verified |
@@ -110,6 +110,8 @@ bash scripts/run-limited.sh tapas-media
 
 To pack `vendor_boot` and `vendor_dlkm` images from a custom build root or stock backup directory, override paths with environment variables (`BUILD_ROOT`, `STOCK_VB`, `STOCK_VDLKM`, `VENDOR_DLKM_FC`, `OUT_DIR`).
 
+BakaSU is pinned to `8b98ae9133db451b18069e162fd888742f7d2dd3` and configured as an LKM (`CONFIG_KSU=m`) with its GKI tracepoint hook. Gate 1 checks and records `kernelsu.ko`; the Stage-1 vendor-boot packer adds it to the early and recovery module lists. BakaSU's SUSFS inline-hook mode is disabled for this LKM configuration. The updated integration has not yet passed a full kernel build or device boot.
+
 ---
 
 ## Releases
@@ -123,4 +125,4 @@ To pack `vendor_boot` and `vendor_dlkm` images from a custom build root or stock
 - **Upstream 6.18 Porting Architecture & Gates**: [zaneeeene/android_kernel_618_for_sm6225](https://github.com/zaneeeene/android_kernel_618_for_sm6225)
 - **Android Common Kernel (ACK)**: AOSP `kernel/common` (`android17-6.18`)
 - **Qualcomm API & SoC Donors**: OnePlusOSS (`android_kernel_oneplus_sm8850`), OPlus SM6225 (`android_kernel_modules_and_devicetree_oppo_sm6225`), MiCode (`Xiaomi_Kernel_OpenSource`)
-- **Root & Packaging**: [tiann/KernelSU](https://github.com/tiann/KernelSU), [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu), [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3)
+- **Root & Packaging**: [BakaSU](https://github.com/Baka-SU/BakaSU), [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu), [osm0sis/AnyKernel3](https://github.com/osm0sis/AnyKernel3)
