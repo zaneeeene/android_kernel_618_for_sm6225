@@ -125,12 +125,6 @@
       "full_history": true
     },
     {
-      "name": "SUSFS",
-      "path": "k618/susfs4ksu",
-      "url": "https://gitlab.com/simonpunk/susfs4ksu.git",
-      "revision": "5e0b2b925865000ca7dce993ecf1d281ee312887"
-    },
-    {
       "name": "LZ4",
       "path": "lz4-dev",
       "url": "https://github.com/lz4/lz4.git",

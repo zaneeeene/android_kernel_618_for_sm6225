@@ -9,6 +9,8 @@ mkdir -p "$DIST"
 
 IMAGE="$K618/out-gki/arch/arm64/boot/Image"
 [ -f "$IMAGE" ] || { echo "Missing kernel Image at $IMAGE" >&2; exit 1; }
+BAKASU_LKM="$K618/out-gki/drivers/kernelsu/kernelsu.ko"
+[ -s "$BAKASU_LKM" ] || { echo "Missing BakaSU LKM at $BAKASU_LKM" >&2; exit 1; }
 
 echo "=== Packaging AnyKernel3 for Redmi Note 12 4G (tapas/topaz) ==="
 w=$(mktemp -d)
@@ -71,8 +73,12 @@ rm -f "$TAR_OUT"
 (cd "$MOD_DIR" && tar -czf "$TAR_OUT" *.ko modules.load)
 echo "Created: $TAR_OUT ($(du -h "$TAR_OUT" | cut -f1))"
 
+# BakaSU's loader must bind its non-exported imports before init_module. Supply
+# this separately for the Manager ramdisk patcher; it cannot go in modules.load.
+cp "$BAKASU_LKM" "$DIST/kernelsu-bakasu-lkm.ko"
+
 # Write SHA256SUMS
-(cd "$DIST" && sha256sum AnyKernel3-tapas-k618.zip tapas-k618-modules.tar.gz > SHA256SUMS)
+(cd "$DIST" && sha256sum AnyKernel3-tapas-k618.zip tapas-k618-modules.tar.gz kernelsu-bakasu-lkm.ko > SHA256SUMS)
 cat "$DIST/SHA256SUMS"
 
 echo "=== Packaging Complete! ==="

@@ -118,6 +118,9 @@ def main():
                 if not f.endswith(".ko") or is_test_module(f):
                     continue
                 n = norm_name(f)
+                # BakaSU is loaded by the separately patched ramdisk's ksuinit.
+                if n == "kernelsu":
+                    continue
                 if n in EXCLUDE_GKI_MODS:
                     continue
                 if args.exclude_display and n == "msm_drm":

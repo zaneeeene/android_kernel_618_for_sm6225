@@ -108,9 +108,29 @@ bash scripts/run-limited.sh vendor-modules
 bash scripts/run-limited.sh tapas-media
 ```
 
-To pack `vendor_boot` and `vendor_dlkm` images from a custom build root or stock backup directory, override paths with environment variables (`BUILD_ROOT`, `STOCK_VB`, `STOCK_VDLKM`, `VENDOR_DLKM_FC`, `OUT_DIR`).
+After Gate 4, build the Stage-1 `vendor_boot` image containing the platform's boot and recovery modules:
 
-BakaSU is pinned to `8b98ae9133db451b18069e162fd888742f7d2dd3` and configured as an LKM (`CONFIG_KSU=m`) with its GKI tracepoint hook. Gate 1 checks and records `kernelsu.ko`; the Stage-1 vendor-boot packer adds it to the early and recovery module lists. BakaSU's SUSFS inline-hook mode is disabled for this LKM configuration. The updated integration has not yet passed a full kernel build or device boot.
+```bash
+BUILD_ROOT="$HOME/tapas-k618-build" \
+STOCK_VB="$HOME/stock_backup/vendor_boot_b.img" \
+OUT_DIR="$HOME/test_boot" \
+python3 scripts/build_stage1_vendor_boot.py
+```
+
+The Stage-1 packer accepts `BUILD_ROOT`, `STOCK_VB`, and `OUT_DIR` overrides. Its output is separate from the AnyKernel3 boot-image package and must be installed as `vendor_boot`.
+
+BakaSU is pinned to `8b98ae9133db451b18069e162fd888742f7d2dd3` and configured as an LKM (`CONFIG_KSU=m`) with its GKI tracepoint hook, syscall tracing, kprobes/kretprobes, and full kallsyms support, following [GKI_Kernel_BakaSU](https://github.com/zaneeeene/GKI_Kernel_BakaSU). Gate 1 builds and records `kernelsu.ko` at `$BUILD_ROOT/k618/out-gki/drivers/kernelsu/kernelsu.ko`. The build permits BakaSU's private imports at modpost, then verifies them against the exact kernel's `System.map` and rejects unresolved imports in other modules. The AnyKernel3 packager also exports `dist/tapas-release/kernelsu-bakasu-lkm.ko` with its checksum.
+
+To install the LKM, patch the ROM's actual first-stage ramdisk image with a compatible BakaSU `ksud` and this build's module. For example, on a host/device supported by that `ksud` binary:
+
+```bash
+./ksud boot-patch --boot /path/to/ramdisk-image.img \
+  --module /path/to/kernelsu-bakasu-lkm.ko --out /path/to/patched-output
+```
+
+The BakaSU patcher installs `ksuinit` as `/init` and bundles `/kernelsu.ko`, preserving the original init handoff. Select the partition image actually providing `/init` for your ROM (`boot`, `init_boot`, or `vendor_boot`); use the newly assembled image if patching this tree's `vendor_boot`. Install the patched image alongside the matching kernel. Do not add `kernelsu.ko` to `modules.load`: BakaSU's shim resolves non-exported kernel symbols before loading it. Both platform image packers exclude this LKM from normal module sets. The in-tree SUSFS integration is skipped for this LKM configuration. The updated integration has not yet passed a full kernel build or device boot.
+
+Run the integration regression checks with `python3 scripts/test_bakasu_integration.py`.
 
 ---
 

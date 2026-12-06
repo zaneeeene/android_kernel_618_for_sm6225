@@ -4,17 +4,23 @@ import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
-KOUT = "/home/sanketrohilla/tapas-k618-build/k618/out-gki"
-SOC = "/home/sanketrohilla/tapas-k618-build/k618/soc"
-with open(os.path.join(KOUT, "include/config/kernel.release")) as _kf:
-    _KREL = _kf.read().strip()
-PAYLOAD = f"/home/sanketrohilla/tapas-k618-build/gate4-payload/lib/modules/{_KREL}"
-TPMODS = "/home/sanketrohilla/tapas-k618-build/k618/tpmods"
-OPLUS_MODS = "/home/sanketrohilla/tapas-k618-build/k618/src/oplus-modules"
-STOCK_VB = "/home/sanketrohilla/stock_backup/vendor_boot_b.img"
-STRIP = "/home/sanketrohilla/tapas-k618-build/k618/ws/prebuilts/clang/host/linux-x86/clang-r584948c/bin/llvm-strip"
-CHECK_MODULES = "/home/sanketrohilla/check_modules.py"
+HOME = Path.home()
+BUILD_ROOT = Path(os.environ.get("BUILD_ROOT", HOME / "tapas-k618-build"))
+K618_ROOT = Path(os.environ.get("K618", BUILD_ROOT / "k618"))
+KOUT = os.environ.get("KOUT", str(K618_ROOT / "out-gki"))
+SOC = os.environ.get("SOC", str(K618_ROOT / "soc"))
+TPMODS = os.environ.get("TPMODS", str(K618_ROOT / "tpmods"))
+OPLUS_MODS = os.environ.get("OPLUS_MODS", str(K618_ROOT / "src/oplus-modules"))
+STOCK_VB = os.environ.get("STOCK_VB", str(HOME / "stock_backup/vendor_boot_b.img"))
+STRIP = os.environ.get(
+    "STRIP",
+    str(K618_ROOT / "ws/prebuilts/clang/host/linux-x86/clang-r584948c/bin/llvm-strip"),
+)
+CHECK_MODULES = os.environ.get(
+    "CHECK_MODULES", str(Path(__file__).resolve().with_name("check_modules.py"))
+)
 
 # Overridden GKI modules whose symbols are provided by soc/gate4 modules instead.
 EXCLUDE_GKI_MODS = {
@@ -82,14 +88,20 @@ def main():
 
     with open(os.path.join(KOUT, "include/config/kernel.release")) as f:
         kernel_rel = f.read().strip()
+    payload = os.environ.get(
+        "PAYLOAD", str(BUILD_ROOT / "gate4-payload" / "lib/modules" / kernel_rel)
+    )
 
-    work = "/tmp/vb_stage1_work"
+    work = os.environ.get("STAGE1_WORK_DIR", "/tmp/vb_stage1_work")
     stock_unpack = os.path.join(work, "stock_unpack")
     stock_ramdisk = os.path.join(work, "stock_ramdisk")
     root = os.path.join(work, "root")
     mod_dir = os.path.join(root, "lib/modules")
     fstab_dir = os.path.join(root, "first_stage_ramdisk")
-    out_img = "/home/sanketrohilla/test_boot/vendor_boot_618.img"
+    out_dir = os.environ.get("OUT_DIR", str(HOME / "test_boot"))
+    out_img = os.environ.get(
+        "VENDOR_BOOT_OUT", os.path.join(out_dir, "vendor_boot_618.img")
+    )
 
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(stock_unpack, exist_ok=True)
@@ -115,8 +127,6 @@ def main():
 
     with open(os.path.join(stock_ramdisk, "lib/modules/modules.load")) as f:
         stock_stage1_list = [l.strip() for l in f if l.strip()]
-    if "kernelsu.ko" not in stock_stage1_list:
-        stock_stage1_list.append("kernelsu.ko")
 
     rec_load_path = os.path.join(stock_ramdisk, "lib/modules/modules.load.recovery")
     if os.path.exists(rec_load_path):
@@ -162,7 +172,6 @@ def main():
         "qcom_sysmon.ko",
         "rproc_qcom_common.ko",
         "mdt_loader.ko",
-        "kernelsu.ko",
     ]
     for m in recovery_extra:
         if m not in stock_recovery_list:
@@ -172,19 +181,19 @@ def main():
 
     # 2. Index candidate modules across gate4-payload > soc > tpmods > out-gki and resolve full 6.18 closure
     candidates = {}
-    for src_dir in [PAYLOAD, SOC, TPMODS, KOUT]:
+    for src_dir in [payload, SOC, TPMODS, KOUT]:
         for r, _ds, fs in os.walk(src_dir):
             for fname in sorted(fs):
                 if not fname.endswith(".ko") or is_test_module(fname):
                     continue
                 n = norm_name(fname)
+                # BakaSU requires ksuinit's symbol resolver, not Android modprobe.
+                if n == "kernelsu":
+                    continue
                 if n in EXCLUDE_GKI_MODS:
                     continue
                 if n not in candidates:
                     candidates[n] = os.path.join(r, fname)
-    if "kernelsu" not in candidates:
-        raise RuntimeError("BakaSU LKM kernelsu.ko is missing from the Gate 4/module build outputs")
-
     full_dm_root = os.path.join(work, "full_depmod_root")
     full_dm_dir = os.path.join(full_dm_root, "lib/modules", kernel_rel)
     os.makedirs(full_dm_dir, exist_ok=True)
@@ -349,6 +358,7 @@ def main():
         "--dtb_offset", "0x01f00000",
         "--pagesize", "4096",
     ]
+    os.makedirs(os.path.dirname(os.path.abspath(out_img)), exist_ok=True)
     subprocess.run(mkbootimg_cmd, check=True)
 
     # 9. Add AVB footer

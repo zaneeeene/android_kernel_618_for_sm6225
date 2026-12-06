@@ -40,7 +40,6 @@ jobs:
             /home/runner/tapas-k618-build/k618/soc
             /home/runner/tapas-k618-build/k618/src/topaz
             /home/runner/tapas-k618-build/k618/BakaSU
-            /home/runner/tapas-k618-build/k618/susfs4ksu
             /home/runner/tapas-k618-build/lz4-dev
           key: ${{ runner.os }}-sm6225-gate1-inputs-${{ hashFiles('provenance/input-sources-gate1.json', 'patches/soc-sm8550.patch') }}
           restore-keys: |
